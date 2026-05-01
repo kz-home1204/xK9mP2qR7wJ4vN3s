@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="ポイント管理">
+  <title>勉強ポイント管理</title>
+  <style>
+    :root {
+      --bg1: #ffffff; --bg2: #f7f7f5; --bg3: #efefec;
+      --text1: #1a1a1a; --text2: #666666; --text3: #999999;
+      --b1: rgba(0,0,0,0.08); --b2: rgba(0,0,0,0.15); --b3: rgba(0,0,0,0.22);
+      --r-md: 8px; --r-lg: 12px;
+      --font: -apple-system, 'Helvetica Neue', Arial, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg1: #1c1c1e; --bg2: #2c2c2e; --bg3: #3a3a3c;
+        --text1: #f2f2f7; --text2: #aeaeb2; --text3: #6d6d72;
+        --b1: rgba(255,255,255,0.1); --b2: rgba(255,255,255,0.18); --b3: rgba(255,255,255,0.25);
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body { font-family: var(--font); background: var(--bg2); color: var(--text1); min-height: 100vh; }
+    .wrap { max-width: 640px; margin: 0 auto; padding: 1rem 1rem 4rem; }
+
+    .screen { display: none; } .screen.active { display: block; }
+
+    /* モード選択 */
+    .mode-select { display: flex; flex-direction: column; align-items: center; padding: 2rem 0; }
+    .mode-title { font-size: 16px; color: var(--text2); margin-bottom: 1.5rem; }
+    .mode-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+    .mode-btn { padding: 1.75rem 1rem; border-radius: var(--r-lg); border: 0.5px solid var(--b2); cursor: pointer; font-family: var(--font); text-align: center; background: var(--bg1); transition: background 0.15s; }
+    .mode-btn:active { opacity: 0.8; }
+    .mode-btn-icon { font-size: 36px; margin-bottom: 10px; }
+    .mode-btn-label { font-size: 15px; font-weight: 500; color: var(--text1); margin-bottom: 4px; }
+    .mode-btn-sub { font-size: 12px; color: var(--text2); }
+    .mode-btn.child-btn { border-color: #C0DD97; }
+    .mode-btn.parent-btn { border-color: #B5D4F4; }
+
+    /* 認証 */
+    .auth-box { max-width: 360px; margin: 3rem auto 0; background: var(--bg1); border: 0.5px solid var(--b1); border-radius: var(--r-lg); padding: 1.5rem; }
+    .auth-title { font-size: 15px; font-weight: 500; color: var(--text1); margin-bottom: 6px; }
+    .auth-sub { font-size: 12px; color: var(--text2); margin-bottom: 1.25rem; line-height: 1.7; }
+    .auth-input { width: 100%; padding: 12px; font-size: 16px; font-family: var(--font); border-radius: var(--r-md); border: 0.5px solid var(--b2); background: var(--bg2); color: var(--text1); letter-spacing: 0.15em; margin-bottom: 10px; }
+    .auth-err { font-size: 12px; color: #A32D2D; margin-bottom: 8px; min-height: 16px; }
+    .auth-btns { display: flex; gap: 8px; }
+    .auth-ok { flex: 1; padding: 11px; font-size: 14px; font-weight: 500; font-family: var(--font); background: #E6F1FB; color: #185FA5; border: 0.5px solid #B5D4F4; border-radius: var(--r-md); cursor: pointer; }
+    .auth-back { padding: 11px 16px; font-size: 14px; font-family: var(--font); background: var(--bg2); color: var(--text2); border: 0.5px solid var(--b1); border-radius: var(--r-md); cursor: pointer; }
+
+    /* こどもビュー */
+    .child-balance { background: #EAF3DE; border: 0.5px solid #C0DD97; border-radius: var(--r-lg); padding: 2rem 1.5rem; margin-bottom: 12px; text-align: center; }
+    .child-bal-label { font-size: 12px; color: #3B6D11; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 8px; }
+    .child-bal-num { font-size: 72px; font-weight: 500; color: #27500A; line-height: 1; }
+    .child-bal-unit { font-size: 24px; color: #3B6D11; margin-left: 4px; }
+    .child-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .child-stat { background: var(--bg1); border: 0.5px solid var(--b1); border-radius: var(--r-md); padding: 14px; text-align: center; }
+    .child-stat-label { font-size: 12px; color: var(--text2); margin-bottom: 6px; }
+    .child-stat-num { font-size: 22px; font-weight: 500; color: var(--text1); }
+    .child-footer { text-align: center; margin-top: 1.5rem; }
+    .child-login-link { font-size: 12px; color: var(--text2); background: none; border: none; cursor: pointer; font-family: var(--font); text-decoration: underline; text-underline-offset: 3px; padding: 8px; }
+
+    /* 保護者ヘッダー */
+    .parent-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .parent-badge { font-size: 12px; color: #185FA5; background: #E6F1FB; border: 0.5px solid #B5D4F4; border-radius: 20px; padding: 4px 12px; }
+    .logout-btn { font-size: 12px; color: var(--text2); background: none; border: 0.5px solid var(--b2); border-radius: var(--r-md); padding: 7px 12px; cursor: pointer; font-family: var(--font); }
+
+    /* 確認バー */
+    .confirm-bar { overflow: hidden; max-height: 0; transition: max-height 0.2s ease; }
+    .confirm-bar.open { max-height: 80px; margin-bottom: 10px; }
+    .confirm-inner { border-radius: var(--r-md); padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .confirm-inner.earn { background: #EAF3DE; border: 0.5px solid #C0DD97; }
+    .confirm-inner.spend { background: #FAEEDA; border: 0.5px solid #FAC775; }
+    .confirm-msg { font-size: 13px; flex: 1; }
+    .confirm-msg.earn { color: #3B6D11; } .confirm-msg.spend { color: #633806; }
+    .confirm-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .cb { padding: 7px 14px; font-size: 13px; font-weight: 500; font-family: var(--font); border-radius: var(--r-md); cursor: pointer; }
+    .cb-ok.earn { background: #639922; color: #fff; border: none; }
+    .cb-ok.spend { background: #854F0B; color: #fff; border: none; }
+    .cb-cancel { background: transparent; color: var(--text2); border: 0.5px solid var(--b2); }
+
+    /* 通知 */
+    .notif { max-height: 0; overflow: hidden; transition: max-height 0.2s ease; }
+    .notif.show { max-height: 48px; margin-bottom: 10px; }
+    .notif-inner { padding: 11px 14px; border-radius: var(--r-md); font-size: 13px; }
+    .notif-inner.ok-earn { background: #EAF3DE; color: #3B6D11; }
+    .notif-inner.ok-spend { background: #FAEEDA; color: #854F0B; }
+    .notif-inner.warn { background: #FCEBEB; color: #A32D2D; }
+    .notif-inner.info { background: var(--bg2); color: var(--text1); }
+
+    /* 残高カード */
+    .balance-card { background: var(--bg1); border-radius: var(--r-lg); padding: 1.25rem 1.5rem; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; border: 0.5px solid var(--b1); }
+    .bal-label { font-size: 11px; color: var(--text2); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 6px; }
+    .bal-num { font-size: 52px; font-weight: 500; line-height: 1; color: var(--text1); }
+    .bal-unit { font-size: 18px; color: var(--text2); margin-left: 3px; }
+    .bal-right { text-align: right; }
+    .bal-sub-label { font-size: 11px; color: var(--text2); margin-bottom: 3px; }
+    .bal-sub-num { font-size: 18px; font-weight: 500; color: var(--text1); }
+
+    /* 統計 */
+    .stats-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .stat-card { background: var(--bg1); border-radius: var(--r-md); padding: 10px 12px; border: 0.5px solid var(--b1); }
+    .stat-label { font-size: 11px; color: var(--text2); margin-bottom: 3px; }
+    .stat-num { font-size: 17px; font-weight: 500; }
+
+    /* タブ */
+    .tabs { display: flex; border-bottom: 0.5px solid var(--b1); margin-bottom: 14px; }
+    .tab { padding: 10px 14px; font-size: 13px; cursor: pointer; border-bottom: 2px solid transparent; color: var(--text2); background: none; border-top: none; border-left: none; border-right: none; font-family: var(--font); }
+    .tab.active { color: var(--text1); border-bottom: 2px solid var(--text1); font-weight: 500; }
+
+    /* 曜日選択 */
+    .day-selector { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+    .day-btn { padding: 11px 6px; font-size: 13px; font-family: var(--font); background: var(--bg2); border: 0.5px solid var(--b1); border-radius: var(--r-md); cursor: pointer; color: var(--text2); line-height: 1.4; }
+    .day-btn.mwf-on { background: #EAF3DE; border-color: #639922; color: #3B6D11; font-weight: 500; }
+    .day-btn.tt-on { background: #E6F1FB; border-color: #378ADD; color: #185FA5; font-weight: 500; }
+    .day-btn.ss-on { background: #FAEEDA; border-color: #EF9F27; color: #854F0B; font-weight: 500; }
+
+    /* スロット */
+    .slot-grid { display: flex; flex-direction: column; gap: 8px; }
+    .slot-btn { display: flex; justify-content: space-between; align-items: center; padding: 16px; background: var(--bg1); border: 0.5px solid var(--b1); border-radius: var(--r-md); cursor: pointer; font-family: var(--font); text-align: left; width: 100%; transition: background 0.1s; }
+    .slot-btn:active:not(:disabled) { background: var(--bg2); }
+    .slot-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .slot-name { font-size: 13px; color: var(--text1); }
+    .pts-mwf { font-size: 15px; font-weight: 500; color: #3B6D11; }
+    .pts-tt { font-size: 15px; font-weight: 500; color: #185FA5; }
+    .pts-ss { font-size: 15px; font-weight: 500; color: #854F0B; }
+
+    /* 使用ボタン */
+    .spend-cat { margin-bottom: 1.25rem; }
+    .spend-cat-title { font-size: 11px; font-weight: 500; color: var(--text2); letter-spacing: 0.07em; text-transform: uppercase; margin-bottom: 8px; }
+    .spend-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .spend-btn { display: flex; flex-direction: column; padding: 14px; background: var(--bg1); border: 0.5px solid var(--b1); border-radius: var(--r-md); cursor: pointer; font-family: var(--font); text-align: left; width: 100%; transition: background 0.1s; }
+    .spend-btn:active:not(:disabled) { background: var(--bg2); }
+    .spend-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .spend-reward { font-size: 13px; font-weight: 500; color: var(--text1); margin-bottom: 3px; }
+    .spend-cost { font-size: 12px; color: #854F0B; }
+
+    /* 履歴 */
+    .hist-list { display: flex; flex-direction: column; gap: 6px; max-height: 440px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .hist-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: var(--bg1); border: 0.5px solid var(--b1); border-radius: var(--r-md); }
+    .hist-desc { font-size: 13px; color: var(--text1); }
+    .hist-date { font-size: 11px; color: var(--text2); margin-top: 2px; }
+    .pts-earn-h { font-size: 14px; font-weight: 500; color: #3B6D11; }
+    .pts-spend-h { font-size: 14px; font-weight: 500; color: #A32D2D; }
+    .pts-adj-h { font-size: 14px; font-weight: 500; color: #185FA5; }
+    .pts-sys-h { font-size: 14px; font-weight: 500; color: var(--text2); }
+    .empty { text-align: center; padding: 2rem; color: var(--text2); font-size: 13px; }
+
+    /* 設定 */
+    .set-card { background: var(--bg1); border: 0.5px solid var(--b1); border-radius: var(--r-lg); padding: 1rem 1.25rem; margin-bottom: 10px; }
+    .set-title { font-size: 13px; font-weight: 500; color: var(--text1); margin-bottom: 5px; }
+    .set-desc { font-size: 12px; color: var(--text2); line-height: 1.7; margin-bottom: 10px; }
+    .set-input-wide { width: 100%; padding: 10px; font-size: 14px; font-family: var(--font); border-radius: var(--r-md); border: 0.5px solid var(--b2); background: var(--bg2); color: var(--text1); margin-bottom: 8px; }
+    .set-row { display: flex; gap: 8px; align-items: center; }
+    .set-input { padding: 10px; font-size: 14px; font-family: var(--font); border-radius: var(--r-md); border: 0.5px solid var(--b2); background: var(--bg2); color: var(--text1); width: 120px; }
+    .set-btn { padding: 9px 16px; font-size: 13px; font-family: var(--font); border-radius: var(--r-md); cursor: pointer; }
+    .btn-neutral { background: var(--bg2); color: var(--text1); border: 0.5px solid var(--b2); }
+    .btn-blue { background: #E6F1FB; color: #185FA5; border: 0.5px solid #B5D4F4; }
+    .btn-danger { background: #FCEBEB; color: #A32D2D; border: 0.5px solid #F7C1C1; }
+    .adj-preview { font-size: 12px; color: var(--text2); margin-top: 6px; }
+    /* カスタム確認モーダル（confirm()の代替） */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 100; align-items: center; justify-content: center; padding: 1.5rem; }
+    .modal-overlay.open { display: flex; }
+    .modal-box { background: var(--bg1); border-radius: var(--r-lg); padding: 1.5rem; width: 100%; max-width: 320px; box-shadow: 0 8px 32px rgba(0,0,0,0.2); }
+    .modal-title { font-size: 15px; font-weight: 500; color: var(--text1); margin-bottom: 8px; }
+    .modal-msg { font-size: 13px; color: var(--text2); line-height: 1.7; margin-bottom: 1.25rem; }
+    .modal-btns { display: flex; gap: 8px; }
+    .modal-cancel { flex: 1; padding: 11px; font-size: 14px; font-family: var(--font); background: var(--bg2); color: var(--text1); border: 0.5px solid var(--b2); border-radius: var(--r-md); cursor: pointer; }
+    .modal-ok { flex: 1; padding: 11px; font-size: 14px; font-weight: 500; font-family: var(--font); border: none; border-radius: var(--r-md); cursor: pointer; }
+    .modal-ok.danger { background: #FCEBEB; color: #A32D2D; }
+    .modal-ok.safe   { background: #E6F1FB; color: #185FA5; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- モード選択 -->
+  <div class="screen active" id="screen-select">
+    <div class="mode-select">
+      <div class="mode-title">だれが使いますか？</div>
+      <div class="mode-btns">
+        <button class="mode-btn child-btn" onclick="enterChild()">
+          <div class="mode-btn-icon">📖</div>
+          <div class="mode-btn-label">こどもモード</div>
+          <div class="mode-btn-sub">ポイントを確認する</div>
+        </button>
+        <button class="mode-btn parent-btn" onclick="showAuth()">
+          <div class="mode-btn-icon">🔑</div>
+          <div class="mode-btn-label">保護者モード</div>
+          <div class="mode-btn-sub">獲得・使用を記録する</div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 認証 -->
+  <div class="screen" id="screen-auth">
+    <div class="auth-box">
+      <div class="auth-title" id="auth-title">保護者パスワードを入力</div>
+      <div class="auth-sub" id="auth-sub">パスワードを入力してください。</div>
+      <input class="auth-input" type="password" id="auth-pw" placeholder="パスワード"
+        onkeydown="if(event.key==='Enter')authSubmit()">
+      <div class="auth-err" id="auth-err"></div>
+      <div class="auth-btns">
+        <button class="auth-back" onclick="showSelect()">戻る</button>
+        <button class="auth-ok" id="auth-ok-btn" onclick="authSubmit()">ログイン</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- こどもビュー -->
+  <div class="screen" id="screen-child">
+    <div class="child-balance">
+      <div class="child-bal-label">現在のポイント</div>
+      <div>
+        <span class="child-bal-num" id="child-bal">0</span>
+        <span class="child-bal-unit">P</span>
+      </div>
+    </div>
+    <div class="child-stats">
+      <div class="child-stat">
+        <div class="child-stat-label">今月もらったポイント</div>
+        <div class="child-stat-num" id="child-monthly">0P</div>
+      </div>
+      <div class="child-stat">
+        <div class="child-stat-label">今週もらったポイント</div>
+        <div class="child-stat-num" id="child-weekly">0P</div>
+      </div>
+    </div>
+    <div class="child-footer">
+      <button class="child-login-link" onclick="showAuth()">保護者ログイン</button>
+    </div>
+  </div>
+
+  <!-- 保護者ビュー -->
+  <div class="screen" id="screen-parent">
+    <div class="parent-header">
+      <span class="parent-badge">保護者モード</span>
+      <button class="logout-btn" onclick="showSelect()">子どもモードに戻る</button>
+    </div>
+
+    <div class="confirm-bar" id="confirm-bar">
+      <div class="confirm-inner" id="confirm-inner">
+        <span class="confirm-msg" id="confirm-msg"></span>
+        <div class="confirm-actions">
+          <button class="cb cb-cancel" onclick="cancelPending()">キャンセル</button>
+          <button class="cb cb-ok" id="confirm-ok" onclick="commitPending()">確定</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="notif" id="notif"><div class="notif-inner" id="notif-inner"></div></div>
+
+    <div class="balance-card">
+      <div>
+        <div class="bal-label">現在の残高</div>
+        <div><span class="bal-num" id="bal">0</span><span class="bal-unit">P</span></div>
+      </div>
+      <div class="bal-right">
+        <div class="bal-sub-label">今月獲得</div>
+        <div class="bal-sub-num" id="monthly">0P</div>
+        <div class="bal-sub-label" style="margin-top:8px;">今週獲得</div>
+        <div class="bal-sub-num" id="weekly">0P</div>
+      </div>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-label">累計獲得</div><div class="stat-num" id="total-earn" style="color:#3B6D11;">0P</div></div>
+      <div class="stat-card"><div class="stat-label">累計使用</div><div class="stat-num" id="total-spend" style="color:#A32D2D;">0P</div></div>
+      <div class="stat-card"><div class="stat-label">繰越し上限まで</div><div class="stat-num" id="till-cap">0P</div></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('earn')">ポイント獲得</button>
+      <button class="tab" onclick="switchTab('spend')">ポイント使用</button>
+      <button class="tab" onclick="switchTab('history')">履歴</button>
+      <button class="tab" onclick="switchTab('settings')">設定</button>
+    </div>
+
+    <div id="tab-earn">
+      <div class="day-selector">
+        <button class="day-btn mwf-on" id="day-mwf" onclick="selectDay('mwf')">月・水・金<br><span style="font-size:11px;font-weight:400;">塾あり平日</span></button>
+        <button class="day-btn" id="day-tt" onclick="selectDay('tt')">火・木<br><span style="font-size:11px;font-weight:400;">塾なし平日</span></button>
+        <button class="day-btn" id="day-ss" onclick="selectDay('ss')">土・日<br><span style="font-size:11px;font-weight:400;">休日</span></button>
+      </div>
+      <div class="slot-grid" id="slots"></div>
+    </div>
+
+    <div id="tab-spend" style="display:none;">
+      <div class="spend-cat">
+        <div class="spend-cat-title">ゲーム時間延長</div>
+        <div class="spend-grid">
+          <button class="spend-btn" data-cost="5" onclick="stagePend('spend',5,'ゲーム延長 +15分')"><span class="spend-reward">+15分延長</span><span class="spend-cost">5P使用</span></button>
+          <button class="spend-btn" data-cost="15" onclick="stagePend('spend',15,'ゲーム延長 +60分')"><span class="spend-reward">+60分延長</span><span class="spend-cost">15P使用</span></button>
+        </div>
+      </div>
+      <div class="spend-cat">
+        <div class="spend-cat-title">YouTube閲覧</div>
+        <div class="spend-grid">
+          <button class="spend-btn" data-cost="1" onclick="stagePend('spend',1,'YouTube 15分')"><span class="spend-reward">15分閲覧</span><span class="spend-cost">1P使用</span></button>
+          <button class="spend-btn" data-cost="2" onclick="stagePend('spend',2,'YouTube 30分')"><span class="spend-reward">30分閲覧</span><span class="spend-cost">2P使用</span></button>
+          <button class="spend-btn" data-cost="4" onclick="stagePend('spend',4,'YouTube 1時間')"><span class="spend-reward">1時間閲覧</span><span class="spend-cost">4P使用</span></button>
+          <button class="spend-btn" data-cost="8" onclick="stagePend('spend',8,'YouTube 2時間（上限）')"><span class="spend-reward">2時間閲覧（上限）</span><span class="spend-cost">8P使用</span></button>
+        </div>
+      </div>
+      <div class="spend-cat">
+        <div class="spend-cat-title">ゲーム課金</div>
+        <div class="spend-grid">
+          <button class="spend-btn" data-cost="30" onclick="stagePend('spend',30,'ゲーム課金 500円')"><span class="spend-reward">500円課金</span><span class="spend-cost">30P使用</span></button>
+          <button class="spend-btn" data-cost="80" onclick="stagePend('spend',80,'ゲーム課金 2,000円')"><span class="spend-reward">2,000円課金</span><span class="spend-cost">80P使用</span></button>
+          <button class="spend-btn" data-cost="120" onclick="stagePend('spend',120,'ゲーム課金 3,000円')"><span class="spend-reward">3,000円課金</span><span class="spend-cost">120P使用</span></button>
+          <button class="spend-btn" data-cost="160" onclick="stagePend('spend',160,'ゲーム課金 5,000円')"><span class="spend-reward">5,000円課金</span><span class="spend-cost">160P使用</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-history" style="display:none;">
+      <div class="hist-list" id="hist-list"><div class="empty">まだ履歴がありません</div></div>
+    </div>
+
+    <div id="tab-settings" style="display:none;">
+      <div class="set-card">
+        <div class="set-title">残高の手動調整</div>
+        <div class="set-desc">押し間違えの修正や、ルール変更に伴う調整など、残高を自由に増減できます。マイナス入力で減算します。</div>
+        <input class="set-input-wide" type="text" id="adj-desc" placeholder="理由を入力（例：朝食前枠の取り消し）">
+        <div class="set-row">
+          <input class="set-input" type="number" id="adj-val" placeholder="例：5 や -3" oninput="previewAdj()">
+          <button class="set-btn btn-blue" onclick="doAdj()">調整を適用</button>
+        </div>
+        <div class="adj-preview" id="adj-preview"></div>
+      </div>
+      <div class="set-card">
+        <div class="set-title">パスワード変更</div>
+        <div class="set-desc">保護者モードのパスワードを変更します。</div>
+        <input class="set-input-wide" type="password" id="pw-new" placeholder="新しいパスワード">
+        <input class="set-input-wide" type="password" id="pw-confirm" placeholder="もう一度入力">
+        <button class="set-btn btn-neutral" onclick="changePw()">パスワードを変更</button>
+      </div>
+      <div class="set-card">
+        <div class="set-title">月次繰越し処理</div>
+        <div class="set-desc">月末に実行してください。残高が80Pを超えている場合は80Pに切り捨てて翌月へ繰越します。今月の獲得カウンターはリセットされます。</div>
+        <button class="set-btn btn-neutral" onclick="doRollover()">月次繰越し処理を実行</button>
+      </div>
+      <div class="set-card">
+        <div class="set-title">全データリセット</div>
+        <div class="set-desc">すべてのポイントと履歴を削除します。この操作は取り消せません。</div>
+        <button class="set-btn btn-danger" onclick="doReset()">リセット</button>
+      </div>
+    </div>
+  </div><!-- /screen-parent -->
+
+</div><!-- /wrap -->
+
+<!-- カスタム確認モーダル -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal-box">
+    <div class="modal-title" id="modal-title"></div>
+    <div class="modal-msg" id="modal-msg"></div>
+    <div class="modal-btns">
+      <button class="modal-cancel" onclick="modalCancel()">キャンセル</button>
+      <button class="modal-ok" id="modal-ok" onclick="modalConfirm()">実行</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const DKEY = 'spm-data', PWKEY = 'spm-pw';
+let D = null, curDay = 'mwf', pending = null, notifTimer = null;
+let _modalCallback = null;
+let isSettingPw = false, _pwCache = null;
+
+const SLOTS = {
+  mwf: [{name:'朝食前枠（1科目）',pts:1},{name:'帰宅後〜塾前枠（3科目）',pts:1}],
+  tt:  [{name:'朝食前枠（1科目）',pts:1},{name:'帰宅後〜夕食前枠（2科目）',pts:1},{name:'夕食後〜就寝前枠（1科目）',pts:1}],
+  ss:  [{name:'朝食前枠（2科目）',pts:2},{name:'朝食後〜昼枠（2科目）',pts:2}]
+};
+
+function mkDef() {
+  return {balance:0,totalEarned:0,totalSpent:0,monthlyEarned:0,weeklyEarned:0,weekTag:wTag(),monthTag:mTag(),history:[]};
+}
+function wTag() {
+  const d = new Date();
+  return d.getFullYear() + 'W' + Math.ceil(((d - new Date(d.getFullYear(),0,1)) / 86400000 + new Date(d.getFullYear(),0,1).getDay() + 1) / 7);
+}
+function mTag() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth()+1); }
+function fmt(d) { return (d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
+
+/* ---- パスワード管理（localStorage + メモリキャッシュ） ---- */
+function loadPw() {
+  if (_pwCache !== null) return _pwCache === '' ? null : _pwCache;
+  try { _pwCache = localStorage.getItem(PWKEY) || ''; }
+  catch(e) { _pwCache = ''; }
+  return _pwCache === '' ? null : _pwCache;
+}
+function savePw(val) {
+  _pwCache = val;
+  try { localStorage.setItem(PWKEY, val); } catch(e) {}
+}
+
+/* ---- データ管理（localStorage） ---- */
+function loadData() {
+  try {
+    const raw = localStorage.getItem(DKEY);
+    D = raw ? JSON.parse(raw) : mkDef();
+  } catch(e) { D = mkDef(); }
+  if (D.weekTag !== wTag()) { D.weeklyEarned = 0; D.weekTag = wTag(); }
+  if (D.monthTag !== mTag()) { D.monthlyEarned = 0; D.monthTag = mTag(); }
+}
+function saveData() {
+  if (D.history.length > 200) D.history = D.history.slice(-200);
+  try { localStorage.setItem(DKEY, JSON.stringify(D)); } catch(e) {}
+}
+
+/* ---- 画面切替 ---- */
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + id).classList.add('active');
+}
+function showSelect() { pending = null; showScreen('select'); }
+
+function enterChild() { renderChild(); showScreen('child'); }
+
+function showAuth() {
+  document.getElementById('auth-err').textContent = '';
+  document.getElementById('auth-pw').value = '';
+  const pw = loadPw();
+  if (!pw) {
+    isSettingPw = true;
+    document.getElementById('auth-title').textContent = 'パスワードを設定してください';
+    document.getElementById('auth-sub').textContent = '初回のみ設定が必要です。保護者モード用のパスワードを決めてください。';
+    document.getElementById('auth-ok-btn').textContent = '設定して入室';
+  } else {
+    isSettingPw = false;
+    document.getElementById('auth-title').textContent = '保護者パスワードを入力';
+    document.getElementById('auth-sub').textContent = 'パスワードを入力してください。';
+    document.getElementById('auth-ok-btn').textContent = 'ログイン';
+  }
+  showScreen('auth');
+  setTimeout(() => document.getElementById('auth-pw').focus(), 100);
+}
+
+function authSubmit() {
+  const val = document.getElementById('auth-pw').value;
+  if (!val) { document.getElementById('auth-err').textContent = 'パスワードを入力してください'; return; }
+  if (isSettingPw) {
+    savePw(val);
+    enterParent();
+  } else {
+    const pw = loadPw();
+    if (val === pw) { enterParent(); }
+    else { document.getElementById('auth-err').textContent = 'パスワードが違います'; }
+  }
+}
+
+function enterParent() { render(); showScreen('parent'); }
+
+/* ---- 描画 ---- */
+function renderChild() {
+  document.getElementById('child-bal').textContent = D.balance;
+  document.getElementById('child-monthly').textContent = D.monthlyEarned + 'P';
+  document.getElementById('child-weekly').textContent = D.weeklyEarned + 'P';
+}
+function render() {
+  document.getElementById('bal').textContent = D.balance;
+  document.getElementById('monthly').textContent = D.monthlyEarned + 'P';
+  document.getElementById('weekly').textContent = D.weeklyEarned + 'P';
+  document.getElementById('total-earn').textContent = D.totalEarned + 'P';
+  document.getElementById('total-spend').textContent = D.totalSpent + 'P';
+  const cap = Math.max(0, 80 - D.balance);
+  document.getElementById('till-cap').textContent = cap > 0 ? cap + 'P' : '上限到達';
+  renderSlots(); updateSpendBtns();
+}
+function renderSlots() {
+  const pc = {mwf:'pts-mwf', tt:'pts-tt', ss:'pts-ss'}[curDay];
+  const hp = pending !== null;
+  document.getElementById('slots').innerHTML = SLOTS[curDay].map(s =>
+    `<button class="slot-btn" onclick="stagePend('earn',${s.pts},'${s.name}')" ${hp?'disabled':''}>
+      <span class="slot-name">${s.name}</span><span class="${pc}">+${s.pts}P</span>
+    </button>`
+  ).join('');
+}
+function updateSpendBtns() {
+  const hp = pending !== null;
+  document.querySelectorAll('.spend-btn').forEach(b => {
+    b.disabled = hp || D.balance < parseInt(b.dataset.cost);
+  });
+}
+function renderHistory() {
+  const c = document.getElementById('hist-list');
+  if (!D.history.length) { c.innerHTML = '<div class="empty">まだ履歴がありません</div>'; return; }
+  c.innerHTML = [...D.history].reverse().map(h => {
+    const cls = h.type==='earn' ? 'pts-earn-h' : h.type==='spend' ? 'pts-spend-h' : h.type==='adj' ? 'pts-adj-h' : 'pts-sys-h';
+    const sign = h.type==='earn' ? '+' : h.type==='spend' ? '-' : h.type==='adj' ? (h.delta>=0?'+':'-') : '';
+    const val = h.type==='adj' ? Math.abs(h.delta) : h.pts;
+    return `<div class="hist-item">
+      <div><div class="hist-desc">${h.desc}</div><div class="hist-date">${h.date}</div></div>
+      <div class="${cls}">${sign}${val}P</div>
+    </div>`;
+  }).join('');
+}
+
+/* ---- 操作 ---- */
+function selectDay(d) {
+  curDay = d;
+  ['mwf','tt','ss'].forEach(x => document.getElementById('day-'+x).className = 'day-btn' + (x===d?' '+x+'-on':''));
+  renderSlots();
+}
+function stagePend(type, pts, desc) {
+  if (pending) return;
+  if (type==='spend' && D.balance < pts) { showNotif('残高が不足しています','warn'); return; }
+  pending = {type, pts, desc};
+  const msg = document.getElementById('confirm-msg'), ok = document.getElementById('confirm-ok');
+  const inner = document.getElementById('confirm-inner');
+  msg.textContent = type==='earn' ? '+'+pts+'P 獲得：'+desc : desc+' ('+pts+'P使用)';
+  msg.className = 'confirm-msg ' + type;
+  inner.className = 'confirm-inner ' + type;
+  ok.className = 'cb cb-ok ' + type;
+  document.getElementById('confirm-bar').classList.add('open');
+  renderSlots(); updateSpendBtns();
+}
+function cancelPending() {
+  pending = null;
+  document.getElementById('confirm-bar').classList.remove('open');
+  renderSlots(); updateSpendBtns();
+}
+function commitPending() {
+  if (!pending) return;
+  const {type, pts, desc} = pending;
+  cancelPending();
+  if (type === 'earn') {
+    D.balance += pts; D.totalEarned += pts; D.monthlyEarned += pts; D.weeklyEarned += pts;
+    D.history.push({type:'earn', desc, pts, date:fmt(new Date())});
+    showNotif('+'+pts+'P 獲得しました','ok-earn');
+  } else {
+    if (D.balance < pts) { showNotif('残高が不足しています','warn'); return; }
+    D.balance -= pts; D.totalSpent += pts;
+    D.history.push({type:'spend', desc, pts, date:fmt(new Date())});
+    showNotif(desc,'ok-spend');
+  }
+  saveData(); render();
+}
+function doAdj() {
+  const raw = document.getElementById('adj-val').value;
+  const reason = document.getElementById('adj-desc').value.trim() || '手動調整';
+  const delta = parseInt(raw);
+  if (!raw || isNaN(delta) || delta===0) { showNotif('調整値を入力してください','warn'); return; }
+  if (D.balance + delta < 0) { showNotif('残高がマイナスになるため適用できません','warn'); return; }
+  D.balance += delta;
+  if (delta > 0) { D.totalEarned += delta; D.monthlyEarned += delta; D.weeklyEarned += delta; }
+  else D.totalSpent += Math.abs(delta);
+  D.history.push({type:'adj', desc:'調整：'+reason, delta, date:fmt(new Date())});
+  saveData(); render();
+  document.getElementById('adj-val').value = '';
+  document.getElementById('adj-desc').value = '';
+  document.getElementById('adj-preview').textContent = '';
+  showNotif('残高を'+(delta>=0?'+':'')+delta+'P 調整しました','ok-earn');
+}
+function previewAdj() {
+  const raw = document.getElementById('adj-val').value, delta = parseInt(raw);
+  const el = document.getElementById('adj-preview');
+  if (!raw || isNaN(delta)) { el.textContent = ''; return; }
+  el.textContent = '適用後の残高：'+(D.balance+delta)+'P'+(D.balance+delta<0?' ⚠ マイナスになります':'');
+}
+function changePw() {
+  const n = document.getElementById('pw-new').value, c = document.getElementById('pw-confirm').value;
+  if (!n) { showNotif('新しいパスワードを入力してください','warn'); return; }
+  if (n !== c) { showNotif('パスワードが一致しません','warn'); return; }
+  savePw(n);
+  document.getElementById('pw-new').value = '';
+  document.getElementById('pw-confirm').value = '';
+  showNotif('パスワードを変更しました','ok-earn');
+}
+/* ---- カスタムモーダル（confirm()の代替） ---- */
+function showModal(title, msg, okLabel, okStyle, callback) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-msg').textContent = msg;
+  const ok = document.getElementById('modal-ok');
+  ok.textContent = okLabel;
+  ok.className = 'modal-ok ' + okStyle;
+  _modalCallback = callback;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+function modalConfirm() {
+  document.getElementById('modal-overlay').classList.remove('open');
+  if (_modalCallback) { _modalCallback(); _modalCallback = null; }
+}
+function modalCancel() {
+  document.getElementById('modal-overlay').classList.remove('open');
+  _modalCallback = null;
+}
+
+function doRollover() {
+  showModal(
+    '月次繰越し処理',
+    '実行しますか？残高が80Pを超える場合は80Pに切り捨てます。今月の獲得カウンターはリセットされます。',
+    '実行', 'safe',
+    () => {
+      const prev = D.balance, next = Math.min(D.balance, 80), diff = prev - next;
+      D.balance = next; D.monthlyEarned = 0; D.monthTag = mTag();
+      D.history.push({type:'sys', desc:'月次繰越し（'+prev+'P→'+next+'P'+(diff>0?' 失効'+diff+'P':'')+'）', pts:diff, date:fmt(new Date())});
+      saveData(); render(); showNotif('月次繰越し完了（残高 '+next+'P）','ok-earn');
+    }
+  );
+}
+function doReset() {
+  showModal(
+    '全データリセット',
+    'すべてのポイントと履歴を削除します。この操作は取り消せません。',
+    'リセット', 'danger',
+    () => {
+      D = mkDef();
+      saveData();
+      render(); showNotif('リセットしました','warn');
+    }
+  );
+}
+function switchTab(t) {
+  ['earn','spend','history','settings'].forEach((x,i) => {
+    document.querySelectorAll('.tab')[i].classList.toggle('active', x===t);
+    document.getElementById('tab-'+x).style.display = x===t ? 'block' : 'none';
+  });
+  if (t==='history') renderHistory();
+  if (t==='spend') updateSpendBtns();
+}
+function showNotif(msg, type) {
+  clearTimeout(notifTimer);
+  const ni = document.getElementById('notif-inner');
+  ni.textContent = msg; ni.className = 'notif-inner ' + type;
+  document.getElementById('notif').classList.add('show');
+  notifTimer = setTimeout(() => document.getElementById('notif').classList.remove('show'), 2500);
+}
+
+/* ---- 初期化 ---- */
+loadData();
+showScreen('select');
+</script>
+</body>
+</html>
